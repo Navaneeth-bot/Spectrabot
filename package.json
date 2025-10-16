@@ -1,0 +1,20 @@
+{
+  "name": "minevuln-explorer",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Minecraft-style vulnerability visualizer with a simple Express backend",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "nodemon server.js"
+  },
+  "dependencies": {
+    "cheerio": "^1.0.0-rc.12",
+    "cross-fetch": "^4.1.0",
+    "express": "^4.19.2",
+    "openai": "^4.104.0"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.4"
+  }
+}

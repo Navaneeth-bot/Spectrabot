@@ -1,0 +1,2053 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MineVuln Explorer - Minecraft Vulnerability Scanner</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700&family=Press+Start+2P&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0b1f1a;
+      --bg-2: #111818;
+      --grid: #003333;
+      --card: rgba(17, 24, 24, 0.88);
+      --card-border: #335c3a;
+      --text-primary: #cfe7cf;
+      --text-secondary: #9fb79f;
+      --accent-1: #6aa84f;
+      --accent-2: #a8a950;
+      --accent-3: #c38336;
+      --accent-4: #8b2e2e;
+      --cyan: #00d4ff;
+      --mint: #00ffae;
+    }
+    [data-theme="light"] {
+      --bg: #f6fff7;
+      --bg-2: #e9f3ea;
+      --grid: #cde6d4;
+      --card: rgba(255,255,255,0.9);
+      --card-border: #c2ddc6;
+      --text-primary: #213a28;
+      --text-secondary: #3c5f48;
+      --accent-1: #3a8f3e;
+      --accent-2: #8c8f3a;
+      --accent-3: #a05b2c;
+      --accent-4: #8b2e2e;
+      --cyan: #0aa6c8;
+      --mint: #00b87f;
+    }
+    body {
+      /* Minecraft wallpaper background (external) */
+      background:
+        linear-gradient(180deg, rgba(0,0,0,0.40), rgba(0,0,0,0.40)),
+        url('https://wallpapers.com/images/featured-full/minecraft-s2kxfahyg30sob8q.jpg') center/cover no-repeat fixed;
+      font-family: 'Inter', sans-serif;
+      min-height: 100vh;
+      image-rendering: pixelated;
+    }
+    /* Parallax layers to hint at voxel scenery */
+    .parallax {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: -1;
+    }
+    .parallax .layer {
+      position: absolute;
+      width: 200vw;
+      height: 200vh;
+      opacity: 0.05;
+      background-image: radial-gradient(circle at 20% 30%, #00d4ff 1px, transparent 1px),
+                       radial-gradient(circle at 70% 60%, #00ffae 1.2px, transparent 1.2px);
+      transform: translate(-25vw, -50vh) rotate(6deg);
+      filter: blur(0.3px);
+    }
+    .parallax .layer.layer-2 { transform: translate(-35vw, -70vh) rotate(-4deg); opacity: 0.06; }
+    .parallax .layer.layer-3 { transform: translate(-15vw, -40vh) rotate(10deg); opacity: 0.04; }
+    .minecraft-block {
+      border: 4px solid var(--cyan);
+      border-radius: 4px;
+      box-shadow: 
+        0 0 20px var(--mint)80, 
+        0 0 4px var(--cyan) inset,
+        0 4px 0 0 rgba(0,0,0,0.3),
+        0 2px 0 0 rgba(255,255,255,0.1);
+      background: var(--bg);
+      color: var(--text-primary);
+      image-rendering: pixelated;
+      transition: all 0.2s ease;
+    }
+    .minecraft-block:hover {
+      transform: translateY(-2px);
+      box-shadow: 
+        0 0 30px var(--mint)aa, 
+        0 0 6px var(--cyan) inset,
+        0 6px 0 0 rgba(0,0,0,0.4),
+        0 3px 0 0 rgba(255,255,255,0.15);
+    }
+    .pixel-border {
+      image-rendering: pixelated;
+      box-shadow:
+        0 0 0 2px #0b3b3b,
+        0 0 0 4px #146b6b,
+        0 6px 0 0 rgba(0,0,0,0.25);
+      border-radius: 6px;
+    }
+    .pixel-button {
+      font-family: 'Press Start 2P', cursive;
+      background: linear-gradient(135deg, #4CAF50, #8BC34A);
+      box-shadow: 
+        0 0 15px rgba(76,175,80,0.6),
+        0 4px 0 0 rgba(0,0,0,0.3),
+        0 2px 0 0 rgba(255,255,255,0.1);
+      border: 3px solid #2E7D32;
+      border-radius: 4px;
+      transition: all 120ms ease;
+      image-rendering: pixelated;
+      text-shadow: 1px 1px 0 rgba(0,0,0,0.5);
+    }
+    .pixel-button:hover {
+      background: linear-gradient(135deg, #66BB6A, #9CCC65);
+      transform: translateY(-1px);
+      box-shadow: 
+        0 0 20px rgba(76,175,80,0.8),
+        0 5px 0 0 rgba(0,0,0,0.4),
+        0 3px 0 0 rgba(255,255,255,0.15);
+    }
+    .pixel-button:active {
+      transform: translateY(2px);
+      box-shadow: 
+        0 0 10px rgba(76,175,80,0.4),
+        0 2px 0 0 rgba(0,0,0,0.3),
+        0 1px 0 0 rgba(255,255,255,0.1);
+    }
+    .pixel-card {
+      transition: transform 150ms ease, box-shadow 150ms ease, filter 150ms ease;
+    }
+    .pixel-card:hover { transform: translateY(-2px) scale(1.01); filter: brightness(1.05); }
+    .tile-anim { 
+      transition: all 200ms ease;
+      image-rendering: pixelated;
+    }
+    .tile-anim:hover { 
+      transform: translateY(-3px) rotateX(1deg) rotateY(-1deg) scale(1.02);
+      filter: brightness(1.1) drop-shadow(0 4px 8px rgba(0,0,0,0.3));
+    }
+    #details-panel.open {
+      right: 0 !important;
+    }
+    @media (max-width: 768px) {
+      #details-panel {
+        width: 90vw;
+        right: -92vw;
+      }
+      
+      /* Mobile-optimized Minecraft blocks */
+      .minecraft-block {
+        border-width: 3px;
+        font-size: 16px;
+        padding: 12px;
+      }
+      
+      .pixel-button {
+        font-size: 12px;
+        padding: 8px 12px;
+        border-width: 2px;
+      }
+      
+      .hud-card {
+        border-width: 2px;
+        padding: 8px;
+        font-size: 14px;
+      }
+      
+      /* Mobile legend adjustments */
+      #legend {
+        width: 90vw;
+        left: 5vw;
+        top: 10px;
+      }
+      
+      #priority-graph {
+        width: 90vw;
+        right: 5vw;
+        top: 200px;
+        max-height: 50vh;
+      }
+      
+      /* Mobile-friendly vulnerability cards */
+      .tile-anim:hover {
+        transform: translateY(-2px) scale(1.01);
+      }
+      
+      /* Mobile scan container */
+      #scan-container .fixed.top-3 {
+        top: 10px;
+        left: 5vw;
+        right: 5vw;
+        transform: none;
+      }
+      
+      #scan-container input {
+        width: 100%;
+        font-size: 16px;
+      }
+    }
+    
+    @media (max-width: 480px) {
+      /* Extra small mobile devices */
+      .minecraft-block {
+        padding: 8px;
+        font-size: 14px;
+      }
+      
+      .pixel-button {
+        font-size: 10px;
+        padding: 6px 10px;
+      }
+      
+      h1 {
+        font-size: 2.5rem !important;
+      }
+      
+      .hud-card {
+        padding: 6px;
+        font-size: 12px;
+      }
+      
+      /* Stack vulnerability cards vertically on very small screens */
+      .grid.grid-cols-1.sm\\:grid-cols-2.md\\:grid-cols-3 {
+        grid-template-columns: 1fr;
+      }
+    }
+    /* Overlay UI - Minecraft HUD Style */
+    .hud-card {
+      background: var(--card);
+      border: 3px solid var(--card-border);
+      border-radius: 6px;
+      backdrop-filter: blur(8px);
+      box-shadow: 
+        0 0 15px rgba(42,61,42,0.6),
+        0 4px 0 0 rgba(0,0,0,0.3),
+        0 2px 0 0 rgba(255,255,255,0.1);
+      image-rendering: pixelated;
+      transition: all 0.2s ease;
+    }
+    .hud-card:hover {
+      box-shadow: 
+        0 0 20px rgba(42,61,42,0.8),
+        0 5px 0 0 rgba(0,0,0,0.4),
+        0 3px 0 0 rgba(255,255,255,0.15);
+    }
+    .legend-dot {
+      display: inline-block;
+      width: 16px;
+      height: 16px;
+      border-radius: 2px;
+      margin-right: 8px;
+      box-shadow: 
+        0 0 8px rgba(0,0,0,0.3) inset,
+        0 2px 0 0 rgba(255,255,255,0.1);
+      image-rendering: pixelated;
+      border: 1px solid rgba(0,0,0,0.2);
+    }
+    #tooltip {
+      position: fixed;
+      pointer-events: none;
+      transform: translate(10px, 10px);
+      z-index: 100;
+    }
+  </style>
+  <!-- Basic SEO/social -->
+  <meta name="description" content="MineVuln Explorer — visualize website vulnerabilities in a Minecraft-inspired 3D world." />
+  <meta property="og:title" content="Spectrabot" />
+  <meta property="og:description" content="Visualize and explore vulnerabilities with an interactive 3D scene." />
+  <meta property="og:type" content="website" />
+</head>
+<body class="overflow-hidden">
+  <div id="app" class="flex flex-col items-center justify-center min-h-screen">
+    <div class="parallax"><div class="layer"></div><div class="layer layer-2"></div><div class="layer layer-3"></div></div>
+    <!-- Splash Screen - Minecraft Style -->
+    <div id="splash-screen" class="p-8 text-center flex flex-col items-center">
+      <h1 class="text-5xl md:text-7xl font-bold mb-2 bg-gradient-to-r from-green-400 to-amber-500 text-transparent bg-clip-text" style="font-family: 'Press Start 2P', cursive; text-shadow: 3px 3px 0 rgba(0,0,0,0.5);">
+        MineVuln Explorer
+      </h1>
+      <p class="text-base md:text-lg mb-1" style="color:var(--text-primary)">Dig deep into web security — discover vulnerabilities like hidden diamonds in the digital mine.</p>
+      <p class="text-xs md:text-sm mb-6" style="color:var(--text-secondary)"><strong>⚡ Catchphrase:</strong> "Mine vulnerabilities, not just blocks. Craft secure code, not just tools!" ⚡</p>
+      <div class="flex flex-col md:flex-row items-stretch md:items-center gap-3 md:gap-4 w-[90vw] md:w-auto">
+        <input type="text" id="url-input" class="w-full md:w-96 p-4 minecraft-block pixel-border transition-transform duration-150 hover:scale-[1.01]" placeholder="e.g. https://example.com" aria-describedby="url-error" />
+        <button id="scan-button" class="pixel-button px-6 py-4 text-white text-sm md:text-xl transition-transform duration-150 hover:scale-[1.03]">SCAN</button>
+      </div>
+      <div id="url-error" class="mt-2 text-sm hidden" style="color:#ff5151; font-family: 'Press Start 2P', cursive; text-shadow: 1px 1px 0 rgba(0,0,0,0.5);">⚠️ Try again — there's nothing in the field! ⚠️</div>
+      <label class="mt-4 inline-flex items-center gap-2 text-sm" style="color:var(--text-secondary)">
+        <input id="use-ai" type="checkbox" class="accent-cyan-400" checked />
+        <span>Use AI analysis</span>
+      </label>
+      <div class="mt-2 text-sm flex items-center gap-2" style="color:var(--text-secondary)">
+        <span id="backend-status-dot" style="width:10px;height:10px;border-radius:50%;background:#775;display:inline-block"></span>
+        <span id="backend-status-text">Checking backend…</span>
+      </div>
+      <div class="mt-6 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 w-[92vw] md:w-auto">
+        <div class="hud-card pixel-card px-4 py-3 text-left tile-anim">
+          <div class="font-semibold flex items-center gap-2" style="color:var(--text-primary)">
+            <span style="font-size: 1.2em;">⛏️</span>
+            Smart Mining
+          </div>
+          <div class="text-sm" style="color:var(--text-secondary)">Dig deep with 3D block visualization — each vulnerability is a unique block!</div>
+        </div>
+        <div class="hud-card pixel-card px-4 py-3 text-left tile-anim">
+          <div class="font-semibold flex items-center gap-2" style="color:var(--text-primary)">
+            <span style="font-size: 1.2em;">🧠</span>
+            AI Enchantment
+          </div>
+          <div class="text-sm" style="color:var(--text-secondary)">Powered by OpenAI to discover hidden security gems in your code.</div>
+        </div>
+        <div class="hud-card pixel-card px-4 py-3 text-left tile-anim">
+          <div class="font-semibold flex items-center gap-2" style="color:var(--text-primary)">
+            <span style="font-size: 1.2em;">🎮</span>
+            Blocky Interface
+          </div>
+          <div class="text-sm" style="color:var(--text-secondary)">Authentic Minecraft-style UI with pixel-perfect animations.</div>
+        </div>
+      </div>
+
+      <div class="mt-8 w-[90vw] md:w-[70vw]">
+        <div class="flex items-center justify-between mb-3">
+          <div class="text-xl font-bold" style="color:var(--text-primary)">Common vulnerabilities</div>
+          <div class="flex items-center gap-2">
+            <button id="theme-toggle" class="pixel-button text-xs md:text-sm px-3 py-2 text-white">Toggle Theme</button>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+          <div class="hud-card pixel-card p-4 group hover:shadow-cyan-500/20 tile-anim">
+            <div class="flex items-center gap-2 mb-1">
+              <span class="legend-dot" style="background:var(--accent-3)"></span>
+              <span class="font-semibold" style="color:var(--text-primary)">🛡️ Missing Security Headers</span>
+            </div>
+            <div class="text-sm" style="color:var(--text-secondary)">Like missing armor pieces — CSP, HSTS, X-Frame-Options protect your site!</div>
+          </div>
+          <div class="hud-card pixel-card p-4 group tile-anim">
+            <div class="flex items-center gap-2 mb-1">
+              <span class="legend-dot" style="background:var(--accent-2)"></span>
+              <span class="font-semibold" style="color:var(--text-primary)">🔐 CSRF Protections Missing</span>
+            </div>
+            <div class="text-sm" style="color:var(--text-secondary)">Forms without anti-CSRF tokens are like unlocked chests — anyone can access!</div>
+          </div>
+          <div class="hud-card pixel-card p-4 group tile-anim">
+            <div class="flex items-center gap-2 mb-1">
+              <span class="legend-dot" style="background:var(--accent-4)"></span>
+              <span class="font-semibold" style="color:var(--text-primary)">📚 Outdated Libraries</span>
+          </div>
+            <div class="text-sm" style="color:var(--text-secondary)">Old tools break easily — upgrade your JS/CSS libraries to stay secure!</div>
+        </div>
+      </div>
+      </div>
+      
+      <!-- Comprehensive Vulnerability List -->
+      <div class="mt-8 w-[90vw] md:w-[80vw]">
+        <div class="flex items-center justify-between mb-4">
+          <div class="text-xl font-bold flex items-center gap-2" style="color:var(--text-primary)">
+            <span style="font-size: 1.2em;">📚</span>
+            Complete Vulnerability Encyclopedia
+          </div>
+          <button id="toggle-vuln-list" class="pixel-button text-xs md:text-sm px-3 py-2 text-white">Show All</button>
+        </div>
+        
+        <div id="vulnerability-list" class="hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 max-h-96 overflow-y-auto">
+          <!-- SQL Injection -->
+          <div class="hud-card pixel-card p-3 tile-anim">
+            <div class="flex items-center gap-2 mb-1">
+              <span class="legend-dot" style="background:var(--accent-4)"></span>
+              <span class="font-semibold" style="color:var(--text-primary)">💉 SQL Injection</span>
+            </div>
+            <div class="text-xs" style="color:var(--text-secondary)">Inject malicious SQL code through user inputs. Like breaking into a locked chest!</div>
+          </div>
+          
+          <!-- XSS -->
+          <div class="hud-card pixel-card p-3 tile-anim">
+            <div class="flex items-center gap-2 mb-1">
+              <span class="legend-dot" style="background:var(--accent-3)"></span>
+              <span class="font-semibold" style="color:var(--text-primary)">🎯 Cross-Site Scripting</span>
+            </div>
+            <div class="text-xs" style="color:var(--text-secondary)">Execute malicious scripts in users' browsers. Like planting a trap!</div>
+          </div>
+          
+          <!-- CSRF -->
+          <div class="hud-card pixel-card p-3 tile-anim">
+            <div class="flex items-center gap-2 mb-1">
+              <span class="legend-dot" style="background:var(--accent-2)"></span>
+              <span class="font-semibold" style="color:var(--text-primary)">🔄 CSRF Attack</span>
+            </div>
+            <div class="text-xs" style="color:var(--text-secondary)">Forge requests from trusted users. Like using someone else's pickaxe!</div>
+          </div>
+          
+          <!-- Broken Access Control -->
+          <div class="hud-card pixel-card p-3 tile-anim">
+            <div class="flex items-center gap-2 mb-1">
+              <span class="legend-dot" style="background:var(--accent-4)"></span>
+              <span class="font-semibold" style="color:var(--text-primary)">🚪 Broken Access Control</span>
+            </div>
+            <div class="text-xs" style="color:var(--text-secondary)">Access resources without proper authorization. Like walking through walls!</div>
+          </div>
+          
+          <!-- Cryptographic Failures -->
+          <div class="hud-card pixel-card p-3 tile-anim">
+            <div class="flex items-center gap-2 mb-1">
+              <span class="legend-dot" style="background:var(--accent-3)"></span>
+              <span class="font-semibold" style="color:var(--text-primary)">🔐 Crypto Failures</span>
+            </div>
+            <div class="text-xs" style="color:var(--text-secondary)">Weak encryption or exposed sensitive data. Like leaving your treasure chest unlocked!</div>
+          </div>
+          
+          <!-- Security Misconfiguration -->
+          <div class="hud-card pixel-card p-3 tile-anim">
+            <div class="flex items-center gap-2 mb-1">
+              <span class="legend-dot" style="background:var(--accent-2)"></span>
+              <span class="font-semibold" style="color:var(--text-primary)">⚙️ Misconfiguration</span>
+            </div>
+            <div class="text-xs" style="color:var(--text-secondary)">Insecure default settings or configurations. Like building with weak blocks!</div>
+          </div>
+          
+          <!-- Insecure Design -->
+          <div class="hud-card pixel-card p-3 tile-anim">
+            <div class="flex items-center gap-2 mb-1">
+              <span class="legend-dot" style="background:var(--accent-3)"></span>
+              <span class="font-semibold" style="color:var(--text-primary)">🏗️ Insecure Design</span>
+            </div>
+            <div class="text-xs" style="color:var(--text-secondary)">Fundamental design flaws in security controls. Like building on unstable ground!</div>
+          </div>
+          
+          <!-- Auth & Session Issues -->
+          <div class="hud-card pixel-card p-3 tile-anim">
+            <div class="flex items-center gap-2 mb-1">
+              <span class="legend-dot" style="background:var(--accent-4)"></span>
+              <span class="font-semibold" style="color:var(--text-primary)">🔑 Auth Issues</span>
+            </div>
+            <div class="text-xs" style="color:var(--text-secondary)">Weak authentication or session management. Like using a weak password!</div>
+          </div>
+          
+          <!-- IDOR -->
+          <div class="hud-card pixel-card p-3 tile-anim">
+            <div class="flex items-center gap-2 mb-1">
+              <span class="legend-dot" style="background:var(--accent-3)"></span>
+              <span class="font-semibold" style="color:var(--text-primary)">🔍 IDOR</span>
+            </div>
+            <div class="text-xs" style="color:var(--text-secondary)">Access objects directly by manipulating identifiers. Like guessing chest IDs!</div>
+          </div>
+          
+          <!-- XXE -->
+          <div class="hud-card pixel-card p-3 tile-anim">
+            <div class="flex items-center gap-2 mb-1">
+              <span class="legend-dot" style="background:var(--accent-2)"></span>
+              <span class="font-semibold" style="color:var(--text-primary)">📄 XXE Attack</span>
+            </div>
+            <div class="text-xs" style="color:var(--text-secondary)">XML External Entity attacks. Like reading files you shouldn't access!</div>
+          </div>
+          
+          <!-- Path Traversal -->
+          <div class="hud-card pixel-card p-3 tile-anim">
+            <div class="flex items-center gap-2 mb-1">
+              <span class="legend-dot" style="background:var(--accent-3)"></span>
+              <span class="font-semibold" style="color:var(--text-primary)">🗂️ Path Traversal</span>
+            </div>
+            <div class="text-xs" style="color:var(--text-secondary)">Access files outside intended directory. Like escaping your world!</div>
+          </div>
+          
+          <!-- File Upload -->
+          <div class="hud-card pixel-card p-3 tile-anim">
+            <div class="flex items-center gap-2 mb-1">
+              <span class="legend-dot" style="background:var(--accent-4)"></span>
+              <span class="font-semibold" style="color:var(--text-primary)">📁 File Upload</span>
+            </div>
+            <div class="text-xs" style="color:var(--text-secondary)">Unrestricted file uploads allowing malicious files. Like dropping TNT blocks!</div>
+          </div>
+        </div>
+      </div>
+      
+      <div id="loading-spinner" class="mt-8 hidden text-3xl" aria-live="polite" aria-busy="true" style="font-family: 'Press Start 2P', cursive;">⛏️ Mining vulnerabilities...</div>
+    </div>
+
+    <!-- Scan Container: 3D Visualization -->
+    <div id="scan-container" class="hidden w-full h-full fixed inset-0" style="background:var(--bg)">
+      <div class="fixed top-3 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-1 px-2">
+        <div class="flex items-center gap-2">
+          <input type="text" id="inline-url" class="minecraft-block pixel-border px-3 py-2 w-[70vw] sm:w-[60vw] md:w-[420px]" placeholder="Enter a new site to scan" aria-describedby="inline-error" />
+          <button id="inline-scan" class="pixel-button px-4 py-2 text-white text-xs md:text-sm">New Scan</button>
+        </div>
+        <div id="inline-error" class="text-xs hidden" style="color:#ff5151; font-family: 'Press Start 2P', cursive; text-shadow: 1px 1px 0 rgba(0,0,0,0.5);">⚠️ Try again — there's nothing in the field! ⚠️</div>
+        <div class="flex items-center gap-2 mt-1"></div>
+      </div>
+      <canvas id="scan-canvas" class="w-full h-full"></canvas>
+      <div id="chart-container" class="hidden w-full h-full"></div>
+
+      <!-- Legend and Filters -->
+      <div id="legend" class="hud-card text-sm p-3 fixed top-4 left-2 sm:left-4 w-[78vw] sm:w-64 space-y-3">
+        <div class="flex items-center justify-between">
+          <div class="font-bold text-base flex items-center gap-2" style="color:var(--cyan)">
+            <span style="font-size: 1.2em;">🗺️</span>
+            Block Legend
+          </div>
+          <button id="legend-toggle" class="" style="color:var(--cyan)" aria-expanded="true" aria-controls="legend-body">−</button>
+        </div>
+        <div id="legend-body" class="space-y-2">
+          <label class="flex items-center justify-between gap-2" style="display:none">
+            <div class="flex items-center gap-2"><span class="legend-dot" style="background:#4CAF50"></span><span style="color:var(--text-primary)">🟢 Grass Block (Info)</span></div>
+            <span id="count-info" class="px-2 rounded text-xs" style="background:var(--bg-2);color:var(--text-secondary)">0</span>
+            <input id="filter-info" type="checkbox" class="ml-2 accent-cyan-400" />
+          </label>
+          <label class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2"><span class="legend-dot" style="background:#8B4513"></span><span style="color:var(--text-primary)">🟤 Wood Block (Low)</span></div>
+            <span id="count-low" class="px-2 rounded text-xs" style="background:var(--bg-2);color:var(--text-secondary)">0</span>
+            <input id="filter-low" type="checkbox" class="ml-2 accent-cyan-400" checked />
+          </label>
+          <label class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2"><span class="legend-dot" style="background:#808080"></span><span style="color:var(--text-primary)">🟡 Stone Block (Medium)</span></div>
+            <span id="count-medium" class="px-2 rounded text-xs" style="background:var(--bg-2);color:var(--text-secondary)">0</span>
+            <input id="filter-medium" type="checkbox" class="ml-2 accent-cyan-400" checked />
+          </label>
+          <label class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2"><span class="legend-dot" style="background:#C0C0C0"></span><span style="color:var(--text-primary)">⚪ Iron Block (High)</span></div>
+            <span id="count-high" class="px-2 rounded text-xs" style="background:var(--bg-2);color:var(--text-secondary)">0</span>
+            <input id="filter-high" type="checkbox" class="ml-2 accent-cyan-400" checked />
+          </label>
+          <label class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2"><span class="legend-dot" style="background:#2F2F2F"></span><span style="color:var(--text-primary)">🖤 Obsidian Block (Critical)</span></div>
+            <span id="count-critical" class="px-2 rounded text-xs" style="background:var(--bg-2);color:var(--text-secondary)">0</span>
+            <input id="filter-critical" type="checkbox" class="ml-2 accent-cyan-400" checked />
+          </label>
+        </div>
+        <label class="flex items-center justify-between pt-2 border-t" style="border-color:var(--card-border)">
+          <span style="color:var(--text-primary)">Show labels</span>
+          <input id="toggle-labels" type="checkbox" />
+        </label>
+      </div>
+
+      <!-- Hover Tooltip -->
+      <div id="tooltip" class="hud-card hidden p-2 text-xs text-gray-100 max-w-xs"></div>
+
+      <!-- Priority Graph: ranks essential vulns top→bottom -->
+      <div id="priority-graph" class="hud-card text-sm p-3 fixed top-4 right-2 sm:right-4 w-[78vw] sm:w-[340px] max-h-[80vh] overflow-auto space-y-2">
+        <div class="flex items-center justify-between">
+          <div class="font-bold text-base flex items-center gap-2" style="color:var(--cyan)">
+            <span style="font-size: 1.2em;">📊</span>
+            OWASP Risk Chart
+          </div>
+          <button id="priority-toggle" class="" style="color:var(--cyan)" aria-expanded="true" aria-controls="priority-bars-wrap">−</button>
+        </div>
+        <div id="priority-bars-wrap">
+          <div id="priority-bars" class="space-y-2"></div>
+        </div>
+      </div>
+
+      <!-- Details Panel: Minecraft UI pop-up -->
+      <div id="details-panel" class="rounded-l-2xl shadow-2xl p-6 w-80 fixed top-0 right-[-340px] transition-all duration-300" style="z-index:99;background:var(--card);border-left:4px solid var(--cyan)">
+        <h2 class="text-2xl font-bold mb-4 flex items-center gap-2" style="color:var(--cyan)">
+          <span style="font-size: 1.2em;">📋</span>
+          Block Details
+        </h2>
+        <button id="close-panel" class="absolute top-4 right-4" style="color:var(--text-primary)" aria-label="Close details">&#10006;</button>
+        <div id="panel-content" class="mt-4">
+          <p class="text-lg" style="color:var(--accent-1)">🏷️ Name: <span id="vulnerability-name" class="font-bold"></span></p>
+          <p class="text-lg" style="color:var(--accent-2)">🔧 Type: <span id="vulnerability-type" class="font-bold"></span></p>
+          <p class="text-lg" style="color:var(--accent-4)">⚡ Severity: <span id="vulnerability-severity" class="font-bold"></span></p>
+          <p class="mt-2" style="color:var(--text-primary)">📝 Description:</p>
+          <p id="vulnerability-description" style="color:var(--text-secondary)"></p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Three.js + Interactivity JS -->
+    <script>
+      // Utility: mock scan returning vulnerabilities with all severity levels
+      function mockScan(url) {
+        const seed = Array.from(url).reduce((a, c) => (a + c.charCodeAt(0)) % 9973, 0);
+        const severities = ['Info', 'Low', 'Medium', 'High', 'Critical'];
+        const types = ['XSS', 'SQL Injection', 'CSRF', 'Open Redirect', 'Directory Traversal', 'Sensitive Data Exposure'];
+        const names = ['Weak CSP', 'Reflected XSS', 'Old jQuery', 'Verbose Errors', 'Default Credentials', 'CORS Misconfig'];
+        const count = 8 + (seed % 6);
+        const vulns = [];
+        for (let i = 0; i < count; i++) {
+          const sev = severities[(seed + i * 7) % severities.length];
+          const type = types[(seed + i * 11) % types.length];
+          const name = names[(seed + i * 13) % names.length];
+          vulns.push({
+            id: i,
+            name,
+            type,
+            severity: sev,
+            description: `Detected potential ${type} (${sev}). Review and remediate. Item #${i + 1}.`
+          });
+        }
+        return new Promise((resolve) => setTimeout(() => resolve(vulns), 1200 + (seed % 800)));
+      }
+
+      // API base helper
+      function getApiBase() {
+        return window.API_BASE || 'http://localhost:4000';
+      }
+
+      // Backend scan via API
+      async function backendScan(url) {
+        const res = await fetch(`${getApiBase()}/api/scan`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url })
+        });
+        if (!res.ok) throw new Error('Scan API failed');
+        const data = await res.json();
+        if (!data || !Array.isArray(data.vulns)) throw new Error('Invalid API response');
+        return data.vulns;
+      }
+
+      // AI scan via API
+      async function aiScan(url) {
+        const res = await fetch(`${getApiBase()}/api/scan/ai`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url })
+        });
+        if (!res.ok) throw new Error('AI Scan API failed');
+        const data = await res.json();
+        if (!data || !Array.isArray(data.vulns)) throw new Error('Invalid AI API response');
+        return data.vulns;
+      }
+
+      // Backend connectivity indicator
+      const backendDot = document.getElementById('backend-status-dot');
+      const backendText = document.getElementById('backend-status-text');
+      async function updateBackendStatus() {
+        try {
+          const res = await fetch(`${getApiBase()}/api/health`, { cache: 'no-store' });
+          const ok = res.ok;
+          if (ok) {
+            backendDot.style.background = '#6aa84f';
+            backendText.textContent = 'Backend connected';
+          } else {
+            backendDot.style.background = '#8b2e2e';
+            backendText.textContent = 'Backend unreachable';
+          }
+        } catch {
+          backendDot.style.background = '#8b2e2e';
+          backendText.textContent = 'Backend unreachable';
+        }
+      }
+      updateBackendStatus();
+      setInterval(updateBackendStatus, 10000);
+
+      // Map severity to color with enhanced distinct colors
+      function getSeverityColor(severity) {
+        switch (severity) {
+          case 'Info': return 0x4CAF50;     // Bright vibrant green
+          case 'Low': return 0x8B4513;      // Rich brown (wood)
+          case 'Medium': return 0x808080;   // Medium gray (stone)
+          case 'High': return 0xC0C0C0;    // Light silver (iron)
+          case 'Critical': return 0x2F2F2F; // Dark purple-black (obsidian)
+          default: return 0x4CAF50;
+        }
+      }
+
+      // Elements
+      const splash = document.getElementById('splash-screen');
+      const spinner = document.getElementById('loading-spinner');
+      const scanContainer = document.getElementById('scan-container');
+      const scanCanvas = document.getElementById('scan-canvas');
+      const chartContainer = document.getElementById('chart-container');
+      const scanButton = document.getElementById('scan-button');
+      const urlInput = document.getElementById('url-input');
+      const useAiInput = document.getElementById('use-ai');
+      const inlineUrl = document.getElementById('inline-url');
+      const inlineScan = document.getElementById('inline-scan');
+      const themeToggle = document.getElementById('theme-toggle');
+      const detailsPanel = document.getElementById('details-panel');
+      const closePanelBtn = document.getElementById('close-panel');
+      const nameEl = document.getElementById('vulnerability-name');
+      const typeEl = document.getElementById('vulnerability-type');
+      const sevEl = document.getElementById('vulnerability-severity');
+      const descEl = document.getElementById('vulnerability-description');
+      const tooltip = document.getElementById('tooltip');
+      const countsEls = {
+        Info: document.getElementById('count-info'),
+        Low: document.getElementById('count-low'),
+        Medium: document.getElementById('count-medium'),
+        High: document.getElementById('count-high'),
+        Critical: document.getElementById('count-critical'),
+      };
+      const filterInputs = {
+        Info: document.getElementById('filter-info'),
+        Low: document.getElementById('filter-low'),
+        Medium: document.getElementById('filter-medium'),
+        High: document.getElementById('filter-high'),
+        Critical: document.getElementById('filter-critical'),
+      };
+      const toggleLabels = document.getElementById('toggle-labels');
+      const priorityBars = document.getElementById('priority-bars');
+
+      // Three.js core
+      let renderer, scene, camera, controls, raycaster, mouse;
+      let chart = null;
+      const interactiveNodes = [];
+      const nodeMeta = new Map(); // Mesh -> meta
+      const nodeLabels = new Map(); // Mesh -> Sprite label
+      const chartBars = []; // legacy single bars (unused with instancing)
+      const barMeta = new Map(); // Mesh -> { type, severity, count, examples }
+      let currentVulns = [];
+      let animationId = null;
+      let explosionTimerId = null;
+      
+      // Instanced bars
+      const barsBySeverity = new Map(); // severity -> { mesh, count, x, basePositions: Array, phases: Array, velocities: Array, exploding: boolean }
+
+      // Toon/voxel helpers for Minecraft vibe
+      function makeCheckerTexture(hex) {
+        const size = 8; // pixelated
+        const canvas = document.createElement('canvas');
+        canvas.width = size; canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        const c1 = `#${hex.toString(16).padStart(6,'0')}`;
+        const c2 = '#0b1616';
+        for (let y = 0; y < size; y++) {
+          for (let x = 0; x < size; x++) {
+            const odd = ((x >> 1) + (y >> 1)) % 2 === 0;
+            ctx.fillStyle = odd ? c1 : c2;
+            ctx.fillRect(x, y, 1, 1);
+          }
+        }
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+        tex.magFilter = THREE.NearestFilter;
+        tex.minFilter = THREE.NearestMipMapNearestFilter;
+        tex.repeat.set(2, 2);
+        return tex;
+      }
+
+      function makeGradientMap() {
+        const canvas = document.createElement('canvas');
+        canvas.width = 256; canvas.height = 1;
+        const ctx = canvas.getContext('2d');
+        const grd = ctx.createLinearGradient(0, 0, 256, 0);
+        grd.addColorStop(0.0, '#0a0a0a');
+        grd.addColorStop(0.35, '#2a2a2a');
+        grd.addColorStop(0.7, '#6a6a6a');
+        grd.addColorStop(1.0, '#ffffff');
+        ctx.fillStyle = grd; ctx.fillRect(0, 0, 256, 1);
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.minFilter = THREE.LinearFilter;
+        tex.magFilter = THREE.LinearFilter;
+        return tex;
+      }
+
+      const toonGradient = makeGradientMap();
+
+      // Enhanced Minecraft-style textures with pixel-perfect blocks (procedural fallbacks)
+      function makeGrassTexture() {
+        const c = document.createElement('canvas'); 
+        c.width = 16; c.height = 16; 
+        const x = c.getContext('2d');
+        
+        // Create grass block pattern with vibrant colors
+        for (let y = 0; y < 16; y++) {
+          for (let i = 0; i < 16; i++) {
+            let r, g, b;
+            if (y < 4) {
+              // Top grass layer (bright vibrant green)
+              r = 30 + Math.floor(Math.random() * 20);
+              g = 180 + Math.floor(Math.random() * 30);
+              b = 30 + Math.floor(Math.random() * 15);
+            } else if (y < 8) {
+              // Transition layer
+              r = 60 + Math.floor(Math.random() * 15);
+              g = 140 + Math.floor(Math.random() * 20);
+              b = 50 + Math.floor(Math.random() * 10);
+            } else {
+              // Dirt layer (rich brown)
+              r = 100 + Math.floor(Math.random() * 20);
+              g = 60 + Math.floor(Math.random() * 15);
+              b = 30 + Math.floor(Math.random() * 10);
+            }
+            x.fillStyle = `rgb(${r},${g},${b})`;
+            x.fillRect(i, y, 1, 1);
+          }
+        }
+        
+        const tex = new THREE.CanvasTexture(c);
+        tex.magFilter = THREE.NearestFilter;
+        tex.minFilter = THREE.NearestMipMapNearestFilter;
+        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(1, 1);
+        return tex;
+      }
+      
+      function makeSandTexture() {
+        const c = document.createElement('canvas'); 
+        c.width = 16; c.height = 16; 
+        const x = c.getContext('2d');
+        
+        // Create sand texture with more distinct yellow color
+        for (let y = 0; y < 16; y++) {
+          for (let i = 0; i < 16; i++) {
+            const base = 200 + Math.floor(Math.random() * 25);
+            const variation = Math.floor(Math.random() * 20);
+            const r = base + variation;
+            const g = base + variation - 5;
+            const b = base + variation - 50;
+            x.fillStyle = `rgb(${Math.min(255, r)},${Math.min(255, g)},${Math.max(0, b)})`;
+            x.fillRect(i, y, 1, 1);
+          }
+        }
+        
+        const tex = new THREE.CanvasTexture(c);
+        tex.magFilter = THREE.NearestFilter;
+        tex.minFilter = THREE.NearestMipMapNearestFilter;
+        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(1, 1);
+        return tex;
+      }
+      
+      function makeStoneTexture() {
+        const c = document.createElement('canvas'); 
+        c.width = 16; c.height = 16; 
+        const x = c.getContext('2d');
+        
+        // Create stone texture with realistic gray color and texture variation
+        for (let y = 0; y < 16; y++) {
+          for (let i = 0; i < 16; i++) {
+            // Add some texture variation
+            const noise = Math.sin(i * 0.8) * Math.cos(y * 0.6) * 0.2;
+            const base = 110 + Math.floor(Math.random() * 30);
+            const variation = Math.floor(Math.random() * 20) + noise * 15;
+            
+            const gray = Math.max(80, Math.min(180, base + variation));
+            x.fillStyle = `rgb(${gray},${gray},${gray})`;
+            x.fillRect(i, y, 1, 1);
+          }
+        }
+        
+        const tex = new THREE.CanvasTexture(c);
+        tex.magFilter = THREE.NearestFilter;
+        tex.minFilter = THREE.NearestMipMapNearestFilter;
+        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(1, 1);
+        return tex;
+      }
+      
+      function makeWoodTexture() {
+        const c = document.createElement('canvas'); 
+        c.width = 16; c.height = 16; 
+        const x = c.getContext('2d');
+        
+        // Create oak wood texture with rich brown color and grain pattern
+        for (let y = 0; y < 16; y++) {
+          for (let i = 0; i < 16; i++) {
+            // Create wood grain effect
+            const grain = Math.sin(i * 0.5) * 0.3 + Math.sin(y * 0.3) * 0.2;
+            const base = 140 + Math.floor(Math.random() * 25);
+            const variation = Math.floor(Math.random() * 20) + grain * 15;
+            
+            const r = Math.min(255, base + variation);
+            const g = Math.max(60, base + variation - 30);
+            const b = Math.max(20, base + variation - 60);
+            
+            x.fillStyle = `rgb(${r},${g},${b})`;
+            x.fillRect(i, y, 1, 1);
+          }
+        }
+        
+        const tex = new THREE.CanvasTexture(c);
+        tex.magFilter = THREE.NearestFilter;
+        tex.minFilter = THREE.NearestMipMapNearestFilter;
+        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(1, 1);
+        return tex;
+      }
+      
+      function makeIronTexture() {
+        const c = document.createElement('canvas'); 
+        c.width = 16; c.height = 16; 
+        const x = c.getContext('2d');
+        
+        // Create iron block texture with metallic silver color and shine
+        for (let y = 0; y < 16; y++) {
+          for (let i = 0; i < 16; i++) {
+            // Add metallic shine effect
+            const shine = Math.sin(i * 0.4) * Math.cos(y * 0.4) * 0.3;
+            const base = 160 + Math.floor(Math.random() * 25);
+            const variation = Math.floor(Math.random() * 15) + shine * 20;
+            
+            const gray = Math.max(120, Math.min(220, base + variation));
+            x.fillStyle = `rgb(${gray},${gray},${gray})`;
+            x.fillRect(i, y, 1, 1);
+          }
+        }
+        
+        const tex = new THREE.CanvasTexture(c);
+        tex.magFilter = THREE.NearestFilter;
+        tex.minFilter = THREE.NearestMipMapNearestFilter;
+        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(1, 1);
+        return tex;
+      }
+      
+      function makeObsidianTexture() {
+        const c = document.createElement('canvas'); 
+        c.width = 16; c.height = 16; 
+        const x = c.getContext('2d');
+        
+        // Create obsidian texture with dark purple-black color and subtle highlights
+        for (let y = 0; y < 16; y++) {
+          for (let i = 0; i < 16; i++) {
+            // Add subtle highlights for obsidian shine
+            const highlight = Math.sin(i * 0.6) * Math.cos(y * 0.6) * 0.1;
+            const base = 15 + Math.floor(Math.random() * 20);
+            const variation = Math.floor(Math.random() * 15) + highlight * 10;
+            
+            const r = Math.min(60, base + variation);
+            const g = Math.max(5, base + variation - 8);
+            const b = Math.min(80, base + variation + 15);
+            
+            x.fillStyle = `rgb(${r},${g},${b})`;
+            x.fillRect(i, y, 1, 1);
+          }
+        }
+        
+        const tex = new THREE.CanvasTexture(c);
+        tex.magFilter = THREE.NearestFilter;
+        tex.minFilter = THREE.NearestMipMapNearestFilter;
+        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(1, 1);
+        return tex;
+      }
+      
+      function textureForSeverity(sev) {
+        switch(sev) {
+          case 'Info': return makeGrassTexture();
+          case 'Low': return makeWoodTexture();
+          case 'Medium': return makeStoneTexture();
+          case 'High': return makeIronTexture();
+          case 'Critical': return makeObsidianTexture();
+          default: return makeGrassTexture();
+        }
+      }
+
+      // Authentic Minecraft textures
+      const textureLoader = new THREE.TextureLoader();
+      function loadNearest(url){
+        const tex = textureLoader.load(url);
+        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+        tex.magFilter = THREE.NearestFilter;
+        tex.minFilter = THREE.NearestMipMapNearestFilter;
+        return tex;
+      }
+      const MC_ASSET_BASE = 'https://raw.githubusercontent.com/InventivetalentDev/minecraft-assets/1.20.1/assets/minecraft/textures/block';
+      const authenticTextures = {
+        grassTop: () => loadNearest(`${MC_ASSET_BASE}/grass_block_top.png`),
+        grassSide: () => loadNearest(`${MC_ASSET_BASE}/grass_block_side.png`),
+        dirt: () => loadNearest(`${MC_ASSET_BASE}/dirt.png`),
+        wood: () => loadNearest(`${MC_ASSET_BASE}/oak_planks.png`),
+        stone: () => loadNearest(`${MC_ASSET_BASE}/stone.png`),
+        iron: () => loadNearest(`${MC_ASSET_BASE}/iron_block.png`),
+        obsidian: () => loadNearest(`${MC_ASSET_BASE}/obsidian.png`),
+        tntTop: () => loadNearest(`${MC_ASSET_BASE}/tnt_top.png`),
+        tntSide: () => loadNearest(`${MC_ASSET_BASE}/tnt_side.png`),
+        tntBottom: () => loadNearest(`${MC_ASSET_BASE}/tnt_bottom.png`)
+      };
+      
+      function materialsForSeverity(sev){
+        // Use per-face materials array for BoxGeometry (6 faces)
+        if (sev === 'Info') {
+          const top = new THREE.MeshStandardMaterial({ map: authenticTextures.grassTop(), roughness: 1.0, metalness: 0.0 });
+          const bottom = new THREE.MeshStandardMaterial({ map: authenticTextures.dirt(), roughness: 1.0, metalness: 0.0 });
+          const side = new THREE.MeshStandardMaterial({ map: authenticTextures.grassSide(), roughness: 1.0, metalness: 0.0 });
+          return [side, side, top, bottom, side, side];
+        }
+        let mapTex;
+        if (sev === 'Low') mapTex = authenticTextures.wood();
+        else if (sev === 'Medium') mapTex = authenticTextures.stone();
+        else if (sev === 'High') mapTex = authenticTextures.iron();
+        else mapTex = authenticTextures.obsidian();
+        const mat = new THREE.MeshStandardMaterial({ map: mapTex, roughness: sev==='High'?0.4:0.9, metalness: sev==='High'?0.6:0.0 });
+        return [mat, mat, mat, mat, mat, mat];
+      }
+
+      function materialsForTNT(){
+        const top = new THREE.MeshStandardMaterial({ map: authenticTextures.tntTop(), roughness: 1.0, metalness: 0.0 });
+        const bottom = new THREE.MeshStandardMaterial({ map: authenticTextures.tntBottom(), roughness: 1.0, metalness: 0.0 });
+        const side = new THREE.MeshStandardMaterial({ map: authenticTextures.tntSide(), roughness: 1.0, metalness: 0.0 });
+        return [side, side, top, bottom, side, side];
+      }
+
+      // Enhanced Minecraft-style UI sounds (WebAudio)
+      let audioCtx = null; 
+      function ensureAudio(){ 
+        if(!audioCtx){ 
+          try{ 
+            audioCtx = new (window.AudioContext||window.webkitAudioContext)(); 
+          }catch{} 
+        } 
+      }
+      
+      function playSound(type='click'){
+        ensureAudio(); 
+        if(!audioCtx) return; 
+        
+        const o = audioCtx.createOscillator(); 
+        const g = audioCtx.createGain();
+        const now = audioCtx.currentTime; 
+        
+        // Minecraft-style sound effects
+        switch(type) {
+          case 'scan':
+            o.type = 'square';
+            o.frequency.setValueAtTime(220, now);
+            o.frequency.exponentialRampToValueAtTime(440, now+0.1);
+            o.frequency.exponentialRampToValueAtTime(220, now+0.3);
+            g.gain.setValueAtTime(0.15, now);
+            g.gain.exponentialRampToValueAtTime(0.0001, now+0.4);
+            o.start(now); o.stop(now+0.4);
+            break;
+          case 'hover':
+            o.type = 'triangle';
+            o.frequency.setValueAtTime(523, now);
+            o.frequency.exponentialRampToValueAtTime(659, now+0.1);
+            g.gain.setValueAtTime(0.08, now);
+            g.gain.exponentialRampToValueAtTime(0.0001, now+0.15);
+            o.start(now); o.stop(now+0.15);
+            break;
+          case 'click':
+            o.type = 'square';
+            o.frequency.setValueAtTime(440, now);
+            o.frequency.exponentialRampToValueAtTime(220, now+0.1);
+            g.gain.setValueAtTime(0.1, now);
+            g.gain.exponentialRampToValueAtTime(0.0001, now+0.2);
+            o.start(now); o.stop(now+0.2);
+            break;
+          case 'block-break':
+            o.type = 'sawtooth';
+            o.frequency.setValueAtTime(330, now);
+            o.frequency.exponentialRampToValueAtTime(110, now+0.2);
+            g.gain.setValueAtTime(0.12, now);
+            g.gain.exponentialRampToValueAtTime(0.0001, now+0.3);
+            o.start(now); o.stop(now+0.3);
+            break;
+          default:
+            o.type = 'square';
+            o.frequency.setValueAtTime(440, now);
+            o.frequency.exponentialRampToValueAtTime(220, now+0.1);
+            g.gain.setValueAtTime(0.1, now);
+            g.gain.exponentialRampToValueAtTime(0.0001, now+0.2);
+            o.start(now); o.stop(now+0.2);
+        }
+        
+        o.connect(g).connect(audioCtx.destination);
+      }
+
+      // Essential vulnerabilities catalog (name, OWASP, CWE, base priority 0-100)
+      const VULN_CATALOG = [
+        { key: 'sqli', name: 'SQL Injection (SQLi)', owasp: 'A03:2021', cwe: 'CWE-89', base: 95 },
+        { key: 'xss', name: 'Cross-Site Scripting (XSS)', owasp: 'A03:2021', cwe: 'CWE-79', base: 88 },
+        { key: 'csrf', name: 'Cross-Site Request Forgery (CSRF)', owasp: 'A01:2021/Design', cwe: 'CWE-352', base: 82 },
+        { key: 'broken-access', name: 'Broken Access Control', owasp: 'A01:2021', cwe: 'CWE-284', base: 97 },
+        { key: 'crypto-fail', name: 'Cryptographic Failures', owasp: 'A02:2021', cwe: 'CWE-311', base: 90 },
+        { key: 'sec-misconfig', name: 'Security Misconfiguration', owasp: 'A05:2021', cwe: 'CWE-16', base: 85 },
+        { key: 'insecure-design', name: 'Insecure Design', owasp: 'A04:2021', cwe: 'CWE-657', base: 84 },
+        { key: 'auth-session', name: 'Auth & Session Management', owasp: 'A07:2021', cwe: 'CWE-287/384', base: 92 },
+        { key: 'idor', name: 'IDOR', owasp: 'A01:2021', cwe: 'CWE-639', base: 89 },
+        { key: 'xxe', name: 'XML External Entity (XXE)', owasp: 'A05:2021', cwe: 'CWE-611', base: 78 },
+        { key: 'path-traversal', name: 'Path/Directory Traversal', owasp: 'A01:2021', cwe: 'CWE-22', base: 91 },
+        { key: 'broken-auth', name: 'Broken Authentication', owasp: 'A07:2021', cwe: 'CWE-307', base: 93 },
+        { key: 'file-upload', name: 'Unrestricted File Upload', owasp: 'A01:2021', cwe: 'CWE-434', base: 90 },
+        { key: 'deserialize', name: 'Insecure Deserialization', owasp: 'A08:2021', cwe: 'CWE-502', base: 83 },
+        { key: 'info-disclosure', name: 'Information Disclosure', owasp: 'A01:2021', cwe: 'CWE-200', base: 80 },
+        { key: 'headers', name: 'Missing Security Headers', owasp: 'A05:2021', cwe: 'CWE-693', base: 77 },
+        { key: 'logging', name: 'Insufficient Logging & Monitoring', owasp: 'A09:2021', cwe: 'CWE-778', base: 70 },
+        { key: 'rate-limit', name: 'Rate Limiting Issues', owasp: 'A07:2021', cwe: 'CWE-770', base: 76 },
+        { key: 'creds', name: 'Hardcoded Credentials', owasp: 'A07:2021', cwe: 'CWE-798', base: 86 },
+        { key: 'deps', name: 'Outdated/Vulnerable Dependencies', owasp: 'A06:2021', cwe: 'CWE-1104', base: 87 },
+      ];
+
+      const SEVERITY_WEIGHT = { Low: 0.6, Medium: 0.8, High: 1.0, Critical: 1.2 };
+
+      // Heuristic map from scan type string to catalog key(s)
+      function mapTypeToCatalogKeys(type) {
+        const t = type.toLowerCase();
+        if (t.includes('sql')) return ['sqli'];
+        if (t.includes('xss')) return ['xss'];
+        if (t.includes('csrf')) return ['csrf'];
+        if (t.includes('redirect')) return ['sec-misconfig'];
+        if (t.includes('directory') || t.includes('traversal')) return ['path-traversal'];
+        if (t.includes('csp') || t.includes('cors')) return ['headers', 'sec-misconfig'];
+        if (t.includes('credentials')) return ['creds'];
+        if (t.includes('jq') || t.includes('jquery') || t.includes('dependency')) return ['deps'];
+        if (t.includes('exposure') || t.includes('sensitive')) return ['crypto-fail', 'info-disclosure'];
+        if (t.includes('auth')) return ['broken-auth', 'auth-session'];
+        return ['sec-misconfig'];
+      }
+
+      function updatePriorityGraph() {
+        // Start with base priorities
+        const scores = VULN_CATALOG.map(v => ({ ...v, score: v.base, count: 0 }));
+        const byKey = new Map(scores.map(s => [s.key, s]));
+        // Adjust by findings actually present
+        currentVulns.forEach(v => {
+          const keys = mapTypeToCatalogKeys(v.type);
+          const w = SEVERITY_WEIGHT[v.severity] || 0.8;
+          keys.forEach(k => {
+            const item = byKey.get(k);
+            if (item) {
+              item.count += 1;
+              item.score += Math.min(15, 6 * w) + 2 * (item.count - 1);
+            }
+          });
+        });
+        // Show only those with count > 0
+        const present = Array.from(byKey.values()).filter(s => s.count > 0);
+        priorityBars.innerHTML = '';
+        if (present.length === 0) {
+          const empty = document.createElement('div');
+          empty.className = 'text-gray-300 text-sm';
+          empty.textContent = 'No vulnerabilities detected.';
+          priorityBars.appendChild(empty);
+          return;
+        }
+        const sorted = present.sort((a, b) => b.score - a.score);
+        const maxScore = Math.max(...sorted.map(s => s.score));
+        sorted.forEach(s => {
+          const pct = Math.max(10, Math.round((s.score / (maxScore || 1)) * 100));
+          const row = document.createElement('div');
+          row.className = 'p-2 rounded border border-[#2e4732] bg-[#111613]/80';
+          row.innerHTML = `
+            <div class=\"flex items-center justify-between\">
+              <div class=\"font-semibold text-[#cfe7cf]\">${s.name}</div>
+              <div class=\"text-[10px] text-[#9fb79f]\">OWASP ${s.owasp} · ${s.cwe} · ${s.count}</div>
+            </div>
+            <div class=\"h-2 mt-2 bg-[#1e2a1e] rounded\">
+              <div class=\"h-2 rounded\" style=\"width:${pct}%; background: linear-gradient(90deg, #6aa84f, #7f6a3b);\"></div>
+            </div>
+          `;
+          priorityBars.appendChild(row);
+        });
+      }
+
+      function initThree() {
+        const width = window.innerWidth;
+        const height = window.innerHeight;
+
+        renderer = new THREE.WebGLRenderer({ canvas: scanCanvas, antialias: true, alpha: true });
+        const isSmall = Math.min(window.innerWidth, window.innerHeight) < 640;
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, isSmall ? 1.5 : 2));
+        renderer.setSize(width, height);
+        renderer.setClearColor(0x000000, 1);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+        scene = new THREE.Scene();
+
+        camera = new THREE.PerspectiveCamera(60, width / height, 0.1, 1000);
+        camera.position.set(0, 4, 8);
+        scene.add(camera);
+
+        controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.08;
+        controls.minDistance = 4;
+        controls.maxDistance = 15;
+        controls.autoRotate = false;
+        controls.autoRotateSpeed = 0.0;
+        controls.maxPolarAngle = Math.PI / 2; // Prevent going below ground
+
+        // Lighting
+        const ambient = new THREE.AmbientLight(0x88ffee, 0.35);
+        scene.add(ambient);
+        const dir = new THREE.DirectionalLight(0xffffff, 0.9);
+        dir.position.set(5, 10, 7);
+        dir.castShadow = true;
+        dir.shadow.mapSize.width = 1024;
+        dir.shadow.mapSize.height = 1024;
+        dir.shadow.camera.near = 0.5;
+        dir.shadow.camera.far = 50;
+        scene.add(dir);
+
+        // No central cube needed for bar chart - bars will be positioned relative to origin
+
+        // Faint grid for depth
+        const grid = new THREE.GridHelper(40, 40, 0x004b4b, 0x003333);
+        grid.position.y = -2.1;
+        scene.add(grid);
+
+        // Ground plane to receive shadows
+        const groundGeo = new THREE.PlaneGeometry(50, 50);
+        const groundMat = new THREE.MeshStandardMaterial({ color: 0x0e1818, roughness: 0.95, metalness: 0.0 });
+        const ground = new THREE.Mesh(groundGeo, groundMat);
+        ground.rotation.x = -Math.PI / 2;
+        ground.position.y = -2.1;
+        ground.receiveShadow = true;
+        scene.add(ground);
+
+        raycaster = new THREE.Raycaster();
+        mouse = new THREE.Vector2();
+
+        window.addEventListener('resize', onResize);
+        renderer.domElement.addEventListener('pointerdown', onPointerDown);
+      }
+
+      function clearNodes() {
+        if (explosionTimerId) { clearTimeout(explosionTimerId); explosionTimerId = null; }
+        interactiveNodes.forEach((mesh) => scene.remove(mesh));
+        nodeLabels.forEach((sprite) => scene.remove(sprite));
+        chartBars.forEach((mesh) => scene.remove(mesh));
+        interactiveNodes.length = 0;
+        nodeMeta.clear();
+        nodeLabels.clear();
+        chartBars.length = 0;
+        barMeta.clear();
+        // remove instanced bars
+        barsBySeverity.forEach(({ mesh, label }) => { scene.remove(mesh); if (label) scene.remove(label); });
+        barsBySeverity.clear();
+      }
+
+      function createChartFromVulns(vulns) {
+        clearNodes();
+        currentVulns = vulns;
+        updateCounts();
+
+        // Parse vulnerability scan results properly - include all severity levels
+        const severitiesOrder = ['Low', 'Medium', 'High', 'Critical'];
+        const severityCounts = { Low: 0, Medium: 0, High: 0, Critical: 0 };
+        
+        // Count vulnerabilities by severity
+        vulns.forEach(v => {
+          const severity = v.severity;
+          if (severity && severityCounts.hasOwnProperty(severity)) {
+            severityCounts[severity]++;
+          } else {
+            // ignore unknown/Info
+          }
+        });
+
+        console.log('Vulnerability counts by severity:', severityCounts);
+        console.log('Total vulnerabilities:', vulns.length);
+
+        // Create accurate bar chart with Minecraft textures
+        createMinecraftBarChart(severityCounts, severitiesOrder);
+        
+        applyFilters();
+        updatePriorityGraph();
+      }
+
+      function createMinecraftBarChart(data, categories) {
+        // Only show categories with count > 0
+        const shown = categories.filter(c => (data[c] || 0) > 0);
+        const blockSize = 0.6; // 1 block cube size
+        const gap = 0.4;
+        const totalWidth = (shown.length * blockSize) + ((shown.length - 1) * gap);
+        const startX = -totalWidth / 2;
+        controls.target.set(0, 2, 0);
+
+        let maxSeverity = null; let maxCount = -1;
+
+        shown.forEach((sev, i) => {
+          const count = data[sev] || 0;
+          if (count > maxCount) { maxCount = count; maxSeverity = sev; }
+          const x = startX + i * (blockSize + gap) + blockSize / 2;
+
+          const geom = new THREE.BoxGeometry(blockSize, blockSize, blockSize);
+          // BoxGeometry already defines 6 groups → materials array supported
+          const materials = materialsForSeverity(sev);
+          const mesh = new THREE.InstancedMesh(geom, materials, count);
+          mesh.castShadow = true; mesh.receiveShadow = true;
+          mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+          scene.add(mesh);
+          interactiveNodes.push(mesh);
+
+          const basePositions = new Array(count);
+          const phases = new Array(count);
+          const velocities = new Array(count);
+          const dummy = new THREE.Object3D();
+          for (let k = 0; k < count; k++) {
+            const y = blockSize * 0.5 + k * blockSize; // stacked vertically
+            basePositions[k] = new THREE.Vector3(x, y, 0);
+            phases[k] = Math.random() * Math.PI * 2;
+            velocities[k] = new THREE.Vector3(0, 0, 0);
+            dummy.position.copy(basePositions[k]);
+            dummy.rotation.set(0, 0, 0);
+            dummy.updateMatrix();
+            mesh.setMatrixAt(k, dummy.matrix);
+          }
+          mesh.instanceMatrix.needsUpdate = true;
+
+          const label = makeLabelSprite(`${count}`);
+          label.position.set(x, count * blockSize + 0.5, 0);
+          label.visible = !!toggleLabels.checked;
+          scene.add(label);
+
+          const examples = currentVulns.filter(v => v.severity === sev).slice(0, 3);
+          nodeMeta.set(mesh, { type: 'Severity', severity: sev, count, examples });
+          nodeLabels.set(mesh, label);
+
+          barsBySeverity.set(sev, { mesh, count, x, basePositions, phases, velocities, exploding: false, label });
+        });
+
+        // Create axes for shown categories
+        createChartAxes(shown, startX, blockSize, gap);
+
+        // Schedule TNT spawn (visible immediately) and explosion after 5s
+        if (explosionTimerId) { clearTimeout(explosionTimerId); }
+        prepareTNTAboveCritical();
+        explosionTimerId = setTimeout(() => explodePreparedTNT(), 5000);
+      }
+
+      function prepareTNTAboveCritical(){
+        const target = barsBySeverity.get('Critical');
+        if (!target || target.exploding || target.count <= 0) return;
+        if (target.tntPrepared) return;
+        const blockSize = 0.6;
+        const tntGeom = new THREE.BoxGeometry(blockSize, blockSize, blockSize);
+        const tntMats = materialsForTNT();
+        const tnt = new THREE.Mesh(tntGeom, tntMats);
+        tnt.castShadow = true; tnt.receiveShadow = true;
+        tnt.position.set(target.x, target.count * blockSize + blockSize * 0.6, 0);
+        scene.add(tnt);
+        target.tntPrepared = tnt;
+      }
+
+      function explodePreparedTNT(){
+        const target = barsBySeverity.get('Critical');
+        if (!target || target.exploding || target.count <= 0) return;
+        const tnt = target.tntPrepared || null;
+        explodeCriticalBarWithTNT(target, tnt);
+      }
+
+      function explodeCriticalBarWithTNT(target, tnt){
+        if (!target || target.exploding) return;
+        target.exploding = true;
+        playTNTSound();
+        const origin = new THREE.Vector3(target.x, target.count * 0.6, 0);
+        addExplosionVFX(origin);
+        // Give each obsidian block an outward random velocity
+        const { mesh, count, x, velocities, basePositions } = target;
+        for (let i = 0; i < count; i++) {
+          const dir = new THREE.Vector3((Math.random()-0.5)*2, Math.random()*1.5 + 0.5, (Math.random()-0.5)*2).normalize();
+          const speed = 2.2 + Math.random()*1.6;
+          velocities[i].copy(dir.multiplyScalar(speed));
+          velocities[i].x += (x > 0 ? 0.5 : -0.5) * Math.random();
+        }
+        // TNT explode into pieces (chunk mesh)
+        if (tnt) spawnTNTChunks(tnt.position.clone());
+        // Remove exploded blocks after a short delay
+        setTimeout(() => {
+          if (target.label) { scene.remove(target.label); nodeLabels.delete(mesh); }
+          scene.remove(mesh);
+          disposeObject3D(mesh);
+          if (tnt) { scene.remove(tnt); disposeObject3D(tnt); }
+          barsBySeverity.forEach((v, k) => { if (v.mesh === mesh) barsBySeverity.delete(k); });
+          tooltip.classList.add('hidden');
+        }, 2500);
+      }
+
+      function spawnTNTChunks(center){
+        const chunks = 28;
+        const geom = new THREE.BoxGeometry(0.18, 0.18, 0.18);
+        const mats = materialsForTNT();
+        const group = new THREE.Group();
+        group.userData.type = 'tnt-chunks';
+        scene.add(group);
+        const vel = [];
+        for (let i = 0; i < chunks; i++) {
+          const m = new THREE.Mesh(geom, mats);
+          m.position.copy(center);
+          m.castShadow = true; m.receiveShadow = true;
+          group.add(m);
+          const dir = new THREE.Vector3((Math.random()-0.5)*2, Math.random()*2+0.5, (Math.random()-0.5)*2).normalize();
+          vel.push(dir.multiplyScalar(2 + Math.random()*2));
+        }
+        const start = performance.now();
+        const step = () => {
+          const t = (performance.now() - start) / 1000;
+          group.children.forEach((m, idx) => {
+            vel[idx].y -= 9.8 * 0.6 * 0.016;
+            vel[idx].multiplyScalar(0.992);
+            m.position.add(vel[idx].clone().multiplyScalar(0.016));
+            m.rotation.x += 0.08; m.rotation.y += 0.06;
+          });
+          if (t < 1.6) requestAnimationFrame(step); else { scene.remove(group); disposeObject3D(group); }
+        };
+        requestAnimationFrame(step);
+      }
+
+      function createChartAxes(categories, startX, barWidth, gap) {
+        // Remove existing axes
+        const existingAxes = [];
+        scene.traverse(obj => {
+          if (obj.userData && obj.userData.isChartAxis) {
+            existingAxes.push(obj);
+          }
+        });
+        existingAxes.forEach(obj => scene.remove(obj));
+
+        const axisGroup = new THREE.Group();
+        axisGroup.userData.isChartAxis = true;
+        
+        // Y-axis (vertical)
+        const yAxisGeometry = new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(startX - 0.5, 0, 0),
+          new THREE.Vector3(startX - 0.5, 4, 0)
+        ]);
+        const yAxisMaterial = new THREE.LineBasicMaterial({ color: 0x88ffee, linewidth: 2 });
+        const yAxis = new THREE.Line(yAxisGeometry, yAxisMaterial);
+        axisGroup.add(yAxis);
+        
+        // X-axis (horizontal)
+        const totalWidth = (categories.length * barWidth) + ((categories.length - 1) * gap);
+        const xAxisGeometry = new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(startX - 0.5, 0, 0),
+          new THREE.Vector3(startX + totalWidth + 0.5, 0, 0)
+        ]);
+        const xAxisMaterial = new THREE.LineBasicMaterial({ color: 0x00d4ff, linewidth: 2 });
+        const xAxis = new THREE.Line(xAxisGeometry, xAxisMaterial);
+        axisGroup.add(xAxis);
+        
+        // Add category labels
+        categories.forEach((category, index) => {
+          const x = startX + (index * (barWidth + gap)) + (barWidth / 2);
+          const label = makeLabelSprite(category);
+          label.position.set(x, -0.5, 0);
+          label.visible = true;
+          axisGroup.add(label);
+        });
+        
+        // Add Y-axis labels (0 to 10)
+        for (let i = 0; i <= 10; i += 2) {
+          const label = makeLabelSprite(`${i}`);
+          label.position.set(startX - 1.2, i * 0.4, 0);
+          label.visible = true;
+          axisGroup.add(label);
+        }
+
+        scene.add(axisGroup);
+      }
+
+
+      function animate() {
+        const t = performance.now() * 0.0015;
+
+        // Update instanced bars
+        barsBySeverity.forEach((bar) => {
+          const { mesh, count, basePositions, phases, velocities, exploding, label, x, tnt } = bar;
+          const dummy = new THREE.Object3D();
+          for (let i = 0; i < count; i++) {
+            const base = basePositions[i];
+            if (!exploding) {
+              const floatY = Math.sin(t * 2.0 + phases[i]) * 0.03;
+              dummy.position.set(base.x, base.y + floatY, base.z);
+              dummy.rotation.set(0, 0, 0);
+            } else {
+              // Simple physics
+              velocities[i].y -= 0.06; // gravity
+              velocities[i].multiplyScalar(0.992); // slight damping
+              base.add(velocities[i].clone().multiplyScalar(0.016)); // integrate (dt ≈ 16ms)
+              dummy.position.copy(base);
+              dummy.rotation.set(0, 0, 0);
+            }
+            dummy.updateMatrix();
+            mesh.setMatrixAt(i, dummy.matrix);
+          }
+          mesh.instanceMatrix.needsUpdate = true;
+          // TNT physics update
+          if (tnt && tnt.userData && tnt.userData.active) {
+            tnt.userData.vel.y -= 0.06;
+            tnt.userData.vel.multiplyScalar(0.992);
+            tnt.position.add(tnt.userData.vel.clone().multiplyScalar(0.016));
+            tnt.rotation.x += (tnt.userData.rot.x || 0) * 0.016;
+            tnt.rotation.y += (tnt.userData.rot.y || 0) * 0.016;
+            if (tnt.position.y <= -2.0) tnt.userData.active = false;
+          }
+          // Update label anchored above the current stack height when not exploding
+          if (label) {
+            if (!exploding) {
+              const topY = (count) * 0.6 + 0.5;
+              label.position.set(x, topY, 0);
+            }
+            label.lookAt(camera.position);
+          }
+        });
+
+        controls.update();
+        renderer.render(scene, camera);
+        animationId = requestAnimationFrame(animate);
+      }
+
+      function stopAnimation() {
+        if (animationId) cancelAnimationFrame(animationId);
+        animationId = null;
+      }
+
+      function onResize() {
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        renderer.setSize(w, h);
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        const isSmall = Math.min(w, h) < 640; if (renderer) renderer.setPixelRatio(Math.min(window.devicePixelRatio, isSmall ? 1.5 : 2));
+      }
+
+      function onPointerDown(event) {
+        const rect = renderer.domElement.getBoundingClientRect();
+        const x = ( (event.clientX - rect.left) / rect.width ) * 2 - 1;
+        const y = - ( (event.clientY - rect.top) / rect.height ) * 2 + 1;
+        mouse.set(x, y);
+        raycaster.setFromCamera(mouse, camera);
+        const intersects = raycaster.intersectObjects(interactiveNodes, false);
+        if (intersects.length > 0) {
+          const mesh = intersects[0].object;
+          const meta = nodeMeta.get(mesh);
+          if (meta) openDetails(meta);
+        }
+      }
+
+      // Hover tooltip
+      let hoveredBar = null;
+      function onPointerMove(event) {
+        if (!renderer || !renderer.domElement) {
+          // 2D chart mode; ECharts handles its own tooltips
+          return;
+        }
+        const rect = renderer.domElement.getBoundingClientRect();
+        const x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+        const y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+        mouse.set(x, y);
+        raycaster.setFromCamera(mouse, camera);
+        const intersects = raycaster.intersectObjects(interactiveNodes.filter(n => n.visible), false);
+        if (intersects.length > 0) {
+          const mesh = intersects[0].object;
+          const meta = nodeMeta.get(mesh);
+          if (meta) {
+            tooltip.classList.remove('hidden');
+            tooltip.style.left = event.clientX + 'px';
+            tooltip.style.top = event.clientY + 'px';
+            if (typeof meta.count === 'number') {
+              tooltip.innerHTML = `<div class="text-cyan-300 font-bold">${meta.type}</div>
+                <div><span class="text-gray-400">Severity:</span> ${meta.severity}</div>
+                <div><span class="text-gray-400">Count:</span> ${meta.count}</div>`;
+            } else {
+              tooltip.innerHTML = `<div class="text-cyan-300 font-bold">${meta.name}</div>
+                <div><span class="text-gray-400">Type:</span> ${meta.type}</div>
+                <div><span class="text-gray-400">Severity:</span> ${meta.severity}</div>`;
+            }
+            return;
+          }
+        }
+        tooltip.classList.add('hidden');
+        hoveredBar = null;
+      }
+
+      function openDetails(info) {
+        if (typeof info.count === 'number') {
+          // Aggregated bar info
+          nameEl.textContent = `${info.type}`;
+          typeEl.textContent = `${info.type}`;
+          sevEl.textContent = `${info.severity} (${info.count})`;
+          const lines = (info.examples || []).map(e => `• ${e.name}: ${e.description}`);
+          descEl.textContent = lines.length ? lines.join('\n') : 'No examples available.';
+        } else {
+          nameEl.textContent = info.name;
+          typeEl.textContent = info.type;
+          sevEl.textContent = info.severity;
+          descEl.textContent = info.description;
+        }
+        detailsPanel.classList.add('open');
+      }
+
+      function closeDetails() {
+        detailsPanel.classList.remove('open');
+      }
+
+      closePanelBtn.addEventListener('click', closeDetails);
+      // Pointer hover
+      window.addEventListener('pointermove', onPointerMove);
+
+      // Filters and labels
+      Object.keys(filterInputs).forEach((key) => {
+        filterInputs[key].addEventListener('change', applyFilters);
+      });
+      toggleLabels.addEventListener('change', () => {
+        nodeLabels.forEach((sprite) => { sprite.visible = !!toggleLabels.checked; });
+      });
+
+      // Collapse/expand panels
+      const legendToggleBtn = document.getElementById('legend-toggle');
+      const legendBody = document.getElementById('legend-body');
+      if (legendToggleBtn && legendBody) {
+        legendToggleBtn.addEventListener('click', () => {
+          const expanded = legendToggleBtn.getAttribute('aria-expanded') === 'true';
+          legendBody.style.display = expanded ? 'none' : 'block';
+          legendToggleBtn.setAttribute('aria-expanded', expanded ? 'false' : 'true');
+          legendToggleBtn.textContent = expanded ? '+' : '−';
+        });
+      }
+
+      const priorityToggleBtn = document.getElementById('priority-toggle');
+      const priorityBarsWrap = document.getElementById('priority-bars-wrap');
+      if (priorityToggleBtn && priorityBarsWrap) {
+        priorityToggleBtn.addEventListener('click', () => {
+          const expanded = priorityToggleBtn.getAttribute('aria-expanded') === 'true';
+          priorityBarsWrap.style.display = expanded ? 'none' : 'block';
+          priorityToggleBtn.setAttribute('aria-expanded', expanded ? 'false' : 'true');
+          priorityToggleBtn.textContent = expanded ? '+' : '−';
+        });
+      }
+
+      function applyFilters() {
+        // Toggle visibility per severity
+        barsBySeverity.forEach(({ mesh, label }, sev) => {
+          const visible = !!filterInputs[sev].checked;
+          mesh.visible = visible;
+          if (label) label.visible = visible && !!toggleLabels.checked;
+        });
+        updateCounts();
+      }
+
+      function updateCounts() {
+        const counts = { Info: 0, Low: 0, Medium: 0, High: 0, Critical: 0 };
+        currentVulns.forEach(v => { 
+          const severity = v.severity || 'Info';
+          counts[severity] = (counts[severity] || 0) + 1; 
+        });
+        countsEls.Info.textContent = counts.Info || 0;
+        countsEls.Low.textContent = counts.Low || 0;
+        countsEls.Medium.textContent = counts.Medium || 0;
+        countsEls.High.textContent = counts.High || 0;
+        countsEls.Critical.textContent = counts.Critical || 0;
+      }
+
+      // Create a readable label sprite using canvas
+      function makeLabelSprite(text) {
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d');
+        const padding = 6;
+        ctx.font = '600 14px Inter, Arial, sans-serif';
+        const textWidth = Math.ceil(ctx.measureText(text).width);
+        const w = textWidth + padding * 2;
+        const h = 22;
+        canvas.width = w * 2;
+        canvas.height = h * 2;
+        ctx.scale(2, 2);
+        // bg
+        ctx.fillStyle = 'rgba(17, 24, 24, 0.9)';
+        roundRect(ctx, 0, 0, w, h, 6);
+        ctx.fill();
+        // border
+        ctx.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue('--card-border') || '#335c3a';
+        ctx.lineWidth = 1;
+        roundRect(ctx, 0.5, 0.5, w - 1, h - 1, 6);
+        ctx.stroke();
+        // text
+        ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--text-primary') || '#cfe7cf';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(text, padding, h / 2);
+
+        const texture = new THREE.CanvasTexture(canvas);
+        texture.minFilter = THREE.LinearFilter;
+        texture.anisotropy = 2;
+        const material = new THREE.SpriteMaterial({ map: texture, transparent: true });
+        const sprite = new THREE.Sprite(material);
+        const scale = 0.8 + Math.min(0.8, text.length / 20);
+        sprite.scale.set((w / 100) * scale, (h / 100) * scale, 1);
+        return sprite;
+      }
+
+      function roundRect(ctx, x, y, w, h, r) {
+        const radius = Math.min(r, h / 2, w / 2);
+        ctx.beginPath();
+        ctx.moveTo(x + radius, y);
+        ctx.lineTo(x + w - radius, y);
+        ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
+        ctx.lineTo(x + w, y + h - radius);
+        ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+        ctx.lineTo(x + radius, y + h);
+        ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
+        ctx.lineTo(x, y + radius);
+        ctx.quadraticCurveTo(x, y, x + radius, y);
+        ctx.closePath();
+      }
+
+      function startScanFlow(url) {
+        spinner.classList.remove('hidden');
+        // simple loading indicator only (no world-gen animation)
+        // Try AI if enabled → backend → mock
+        const run = async () => {
+          if (useAiInput && useAiInput.checked) {
+            try { return await aiScan(url); } catch {}
+          }
+          try { return await backendScan(url); } catch {}
+          return await mockScan(url);
+        };
+        run().then((vulns) => {
+          spinner.classList.add('hidden');
+          splash.classList.add('hidden');
+          scanContainer.classList.remove('hidden');
+          // Switch to 3D bar chart
+          if (!renderer) {
+            initThree();
+            animate();
+          }
+          scanCanvas.classList.remove('hidden');
+          chartContainer.classList.add('hidden');
+          createChartFromVulns(vulns);
+        }).catch(() => {
+          spinner.classList.add('hidden');
+          alert('Scan failed. Please try again.');
+        });
+      }
+
+      // Minecraft-like world generation animation: fill a cube with voxels
+      // (world-gen animation removed by request)
+
+      // ----------------------------
+      // 2D Interactive Chart (ECharts)
+      // ----------------------------
+      function createInteractiveChart(vulns) {
+        currentVulns = vulns;
+        updateCounts();
+        updatePriorityGraph();
+
+        const severitiesOrder = ['Low', 'Medium', 'High', 'Critical'];
+        const types = Array.from(new Set(vulns.map(v => v.type))).sort();
+
+        const dataByTypeSev = new Map();
+        types.forEach(t => severitiesOrder.forEach(s => dataByTypeSev.set(`${t}|${s}`, { count: 0, examples: [] })));
+        vulns.forEach(v => {
+          const key = `${v.type}|${v.severity}`;
+          const entry = dataByTypeSev.get(key) || { count: 0, examples: [] };
+          entry.count += 1;
+          if (entry.examples.length < 3) entry.examples.push(v);
+          dataByTypeSev.set(key, entry);
+        });
+
+        if (!chart) {
+          chart = echarts.init(chartContainer);
+          window.addEventListener('resize', () => chart && chart.resize());
+          chart.on('click', (params) => {
+            const { seriesName, name: type, data } = params || {};
+            if (!seriesName || typeof data !== 'number') return;
+            const meta = dataByTypeSev.get(`${type}|${seriesName}`);
+            if (meta) {
+              openDetails({ type, severity: seriesName, count: meta.count, examples: meta.examples });
+            }
+          });
+        }
+
+        const series = severitiesOrder.map(sev => ({
+          name: sev,
+          type: 'bar',
+          stack: false,
+          emphasis: { focus: 'series' },
+          label: { show: !!toggleLabels.checked, position: 'top', color: '#d1faff' },
+          itemStyle: { color: `#${getSeverityColor(sev).toString(16).padStart(6, '0')}` },
+          data: types.map(t => (dataByTypeSev.get(`${t}|${sev}`) || { count: 0 }).count)
+        }));
+
+        const option = {
+          backgroundColor: '#0b1f1a',
+          textStyle: { color: '#cfe7cf' },
+          tooltip: {
+            trigger: 'axis',
+            axisPointer: { type: 'shadow' },
+            backgroundColor: 'rgba(17,24,24,0.95)',
+            borderColor: '#2e4732',
+            textStyle: { color: '#cfe7cf' }
+          },
+          legend: { data: severitiesOrder, textStyle: { color: '#cfe7cf' }, icon: 'roundRect' },
+          grid: { left: 60, right: 30, top: 40, bottom: 80 },
+          xAxis: {
+            type: 'category',
+            data: types,
+            axisLabel: { color: '#cfe7cf', rotate: types.some(t => t.length > 14) ? 30 : 0 },
+            axisLine: { lineStyle: { color: '#335c3a' } },
+            axisTick: { lineStyle: { color: '#335c3a' } }
+          },
+          yAxis: {
+            type: 'value',
+            axisLabel: { color: '#cfe7cf' },
+            splitLine: { lineStyle: { color: '#16221a' } },
+            axisLine: { lineStyle: { color: '#2e4732' } }
+          },
+          series,
+          animation: true,
+          animationDuration: 800,
+          animationEasing: 'cubicOut'
+        };
+
+        chart.setOption(option, true);
+        applyFiltersChart();
+
+        // React to label toggle
+        toggleLabels.addEventListener('change', () => {
+          const current = chart.getOption();
+          (current.series || []).forEach(s => { s.label = { ...(s.label || {}), show: !!toggleLabels.checked }; });
+          chart.setOption(current, true);
+        });
+
+        // Hook filter checkboxes
+        Object.keys(filterInputs).forEach(k => {
+          filterInputs[k].removeEventListener('change', applyFiltersChart);
+          filterInputs[k].addEventListener('change', applyFiltersChart);
+        });
+
+        function applyFiltersChart() {
+          const current = chart.getOption();
+          const seriesArr = current.series || [];
+          seriesArr.forEach((s) => {
+            const sev = s.name;
+            const visible = !!filterInputs[sev].checked;
+            s.itemStyle = { ...(s.itemStyle || {}), opacity: visible ? 1 : 0.15 };
+            s.emphasis = { ...(s.emphasis || {}), disabled: !visible };
+          });
+          chart.setOption(current, false);
+        }
+      }
+
+      function showError(el) {
+        el.classList.remove('hidden');
+        setTimeout(() => el.classList.add('hidden'), 2000);
+      }
+
+      scanButton.addEventListener('click', () => {
+        const url = (urlInput.value || '').trim();
+        if (!url) {
+          urlInput.focus();
+          const err = document.getElementById('url-error');
+          if (err) showError(err);
+          playSound('block-break'); // Error sound
+          return;
+        }
+        playSound('scan');
+        startScanFlow(url);
+      });
+
+      inlineScan.addEventListener('click', () => {
+        const url = (inlineUrl.value || '').trim();
+        if (!url) { 
+          inlineUrl.focus(); 
+          const e = document.getElementById('inline-error'); 
+          if (e) showError(e); 
+          playSound('block-break'); // Error sound
+          return; 
+        }
+        playSound('scan');
+        startScanFlow(url);
+      });
+
+      urlInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          scanButton.click();
+        }
+      });
+
+      inlineUrl.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') inlineScan.click();
+      });
+
+      // Accessibility: close panel with Escape
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') closeDetails();
+      });
+
+      // Performance safeguard on tab switch
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+          stopAnimation();
+        } else if (scanContainer && !scanContainer.classList.contains('hidden')) {
+          animate();
+        }
+      });
+
+      // Enhanced Minecraft-style theme toggle
+      try {
+        const savedTheme = localStorage.getItem('mv-theme');
+        if (savedTheme === 'light') document.body.setAttribute('data-theme', 'light');
+      } catch {}
+      
+      function toggleTheme() {
+        const isLight = document.body.getAttribute('data-theme') === 'light';
+        if (isLight) {
+          document.body.removeAttribute('data-theme');
+          try { localStorage.setItem('mv-theme', 'dark'); } catch {}
+          // Update button text
+          if (themeToggle) themeToggle.textContent = '🌙 Night Mode';
+        } else {
+          document.body.setAttribute('data-theme', 'light');
+          try { localStorage.setItem('mv-theme', 'light'); } catch {}
+          // Update button text
+          if (themeToggle) themeToggle.textContent = '☀️ Day Mode';
+        }
+        
+        // Update 3D scene lighting if available
+        if (scene && scene.children) {
+          scene.children.forEach(child => {
+            if (child.type === 'AmbientLight') {
+              child.color.setHex(isLight ? 0x88ffee : 0x88ffee);
+            }
+          });
+        }
+      }
+      
+      // Initialize button text based on current theme
+      if (themeToggle) {
+        const isLight = document.body.getAttribute('data-theme') === 'light';
+        themeToggle.textContent = isLight ? '☀️ Day Mode' : '🌙 Night Mode';
+        themeToggle.addEventListener('click', () => { 
+          playSound('click'); 
+          toggleTheme(); 
+        });
+      }
+
+      // Auto orbit toggles
+      const orbitToggle = document.getElementById('orbit-toggle');
+      const orbitToggleInline = document.getElementById('orbit-toggle-inline');
+      function updateOrbitButtons(){ const label = controls && controls.autoRotate ? 'On':'Off'; if(orbitToggle) orbitToggle.textContent = `Auto Orbit: ${label}`; if(orbitToggleInline) orbitToggleInline.textContent = `Auto Orbit: ${label}`; }
+      function toggleOrbit(){ if (!controls) return; controls.autoRotate = !controls.autoRotate; updateOrbitButtons(); playSound('click'); }
+      if (orbitToggle) orbitToggle.addEventListener('click', toggleOrbit);
+      if (orbitToggleInline) orbitToggleInline.addEventListener('click', toggleOrbit);
+
+      // Enhanced SFX: button hovers and interactions
+      const interactiveElements = [
+        scanButton, inlineScan, themeToggle, orbitToggle, orbitToggleInline,
+        urlInput, inlineUrl, ...document.querySelectorAll('.hud-card'),
+        ...document.querySelectorAll('.pixel-button'),
+        ...document.querySelectorAll('.minecraft-block')
+      ].filter(Boolean);
+      
+      interactiveElements.forEach(element => {
+        element.addEventListener('mouseenter', () => playSound('hover'));
+        element.addEventListener('click', () => playSound('click'));
+      });
+      
+      // Special hover effects for vulnerability cards
+      document.querySelectorAll('.tile-anim').forEach(card => {
+        card.addEventListener('mouseenter', () => {
+          playSound('hover');
+          card.style.transform = 'translateY(-3px) rotateX(1deg) rotateY(-1deg) scale(1.02)';
+        });
+        card.addEventListener('mouseleave', () => {
+          card.style.transform = '';
+        });
+      });
+      
+      // Vulnerability list toggle functionality
+      const toggleVulnList = document.getElementById('toggle-vuln-list');
+      const vulnerabilityList = document.getElementById('vulnerability-list');
+      
+      if (toggleVulnList && vulnerabilityList) {
+        toggleVulnList.addEventListener('click', () => {
+          const isHidden = vulnerabilityList.classList.contains('hidden');
+          if (isHidden) {
+            vulnerabilityList.classList.remove('hidden');
+            toggleVulnList.textContent = 'Hide All';
+            playSound('click');
+          } else {
+            vulnerabilityList.classList.add('hidden');
+            toggleVulnList.textContent = 'Show All';
+            playSound('click');
+          }
+        });
+      }
+
+      // TNT-like explosion sound (WebAudio noise burst) and visual effects
+      function playTNTSound(){
+        ensureAudio();
+        if(!audioCtx) return;
+        const duration = 1.2;
+        const bufferSize = audioCtx.sampleRate * duration;
+        const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          // start with a click and a decaying noise
+          const t = i / audioCtx.sampleRate;
+          const env = Math.exp(-2.5*t);
+          data[i] = ((Math.random()*2-1) * env) + (i < 200 ? (1 - i/200) * 0.6 : 0);
+        }
+        const src = audioCtx.createBufferSource();
+        src.buffer = buffer;
+        const gain = audioCtx.createGain();
+        gain.gain.setValueAtTime(0.6, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+        src.connect(gain).connect(audioCtx.destination);
+        src.start();
+      }
+
+      // Add shockwave ring at origin and debris particles
+      function addExplosionVFX(origin){
+        // Shockwave ring
+        const ringGeo = new THREE.RingGeometry(0.1, 0.12, 32);
+        const ringMat = new THREE.MeshBasicMaterial({ color: 0xffdd88, transparent: true, opacity: 0.7, side: THREE.DoubleSide });
+        const ring = new THREE.Mesh(ringGeo, ringMat);
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.copy(origin);
+        scene.add(ring);
+        const ringStart = performance.now();
+        const ringAnim = () => {
+          const dt = (performance.now() - ringStart) / 1000;
+          ring.scale.set(1 + dt * 6, 1 + dt * 6, 1);
+          ring.material.opacity = Math.max(0, 0.7 - dt * 1.5);
+          if (ring.material.opacity > 0.01) requestAnimationFrame(ringAnim); else scene.remove(ring);
+        };
+        requestAnimationFrame(ringAnim);
+
+        // Debris as Points
+        const count = 64;
+        const positions = new Float32Array(count * 3);
+        const velocities = [];
+        for (let i = 0; i < count; i++) {
+          positions[i*3+0] = origin.x;
+          positions[i*3+1] = origin.y;
+          positions[i*3+2] = origin.z;
+          const dir = new THREE.Vector3((Math.random()-0.5)*2, Math.random()*1.4+0.6, (Math.random()-0.5)*2).normalize();
+          velocities.push(dir.multiplyScalar(2 + Math.random()*2));
+        }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        const mat = new THREE.PointsMaterial({ color: 0xffaa55, size: 0.06 });
+        const points = new THREE.Points(geo, mat);
+        scene.add(points);
+        const start = performance.now();
+        const anim = () => {
+          const t = (performance.now() - start) / 1000;
+          const pos = points.geometry.attributes.position;
+          for (let i = 0; i < count; i++) {
+            velocities[i].y -= 9.8 * 0.6 * 0.016;
+            velocities[i].multiplyScalar(0.994);
+            pos.array[i*3+0] += velocities[i].x * 0.016;
+            pos.array[i*3+1] += velocities[i].y * 0.016;
+            pos.array[i*3+2] += velocities[i].z * 0.016;
+          }
+          pos.needsUpdate = true;
+          if (t < 1.4) requestAnimationFrame(anim); else scene.remove(points);
+        };
+        requestAnimationFrame(anim);
+      }
+
+      // Dispose helpers to free GPU resources
+      function disposeObject3D(obj){
+        if (!obj) return;
+        obj.traverse((child) => {
+          if (child.geometry) {
+            try { child.geometry.dispose(); } catch {}
+          }
+          if (child.material) {
+            if (Array.isArray(child.material)) {
+              child.material.forEach((m) => { try { m.dispose && m.dispose(); } catch {} });
+            } else {
+              try { child.material.dispose && child.material.dispose(); } catch {}
+            }
+          }
+        });
+      }
+    </script>
+  </div>
+</body>
+</html>
+
+
